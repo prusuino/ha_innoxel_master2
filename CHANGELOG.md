@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-12-01
 
 - **Quality scale: Gold** (from Bronze), self-assessed; the per-rule status is in `quality_scale.yaml`. New for it: a **Reconfigure** dialog for the address of the serial device server (the channels stay), a **repair notice** when the master has not answered thirty polls in a row (it disappears on its own with the next answer), error messages of a failed poll and a failed setup in German, English, French and Italian, an icon for the `send_key` action, a device that nothing provides any more can be deleted by hand, parallel updates declared, and README sections *Use cases* and *Troubleshooting*. The tests now cover 97 % of the code and the test workflow fails below 95 %.
 - **Nothing changes for an existing installation**: entity ids, unique ids, names, values and history are the same as in 1.2.1 (a test compares them in all four languages), and the serial protocol, the polling and the way keys are sent are untouched. No entity is disabled by default. What you may notice: the repair notice while the master is unreachable, the **Reconfigure** entry in the menu of the integration, and the icon of the action.
