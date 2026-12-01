@@ -45,11 +45,15 @@ rules:
   entity-unavailable: done
   integration-owner: done
   log-when-unavailable: done
-  parallel-updates: todo
+  parallel-updates:
+    status: done
+    comment: PARALLEL_UPDATES = 0 in every platform. The sensors only read the coordinator; commands already run one at a time through the command lock of the coordinator, and every request through the lock of the client.
   reauthentication-flow:
     status: exempt
     comment: The serial protocol has no login.
-  test-coverage: done
+  test-coverage:
+    status: done
+    comment: 97 % with branches; the test workflow fails below 95 %.
 
   # Gold
   devices: done
@@ -65,22 +69,34 @@ rules:
   docs-known-limitations: done
   docs-supported-devices: done
   docs-supported-functions: done
-  docs-troubleshooting: todo
-  docs-use-cases: todo
+  docs-troubleshooting: done
+  docs-use-cases: done
   dynamic-devices:
     status: exempt
     comment: The master does not report its channels; they are added by hand.
   entity-category: done
   entity-device-class: done
-  entity-disabled-by-default: todo
-  entity-translations: done
-  exception-translations: done
-  icon-translations: todo
-  reconfiguration-flow: todo
-  repair-issues: todo
+  entity-disabled-by-default:
+    status: done
+    comment: Nothing to disable. Every entity is a channel the user added, a value of the weather station or the connection switch; there are no diagnostic or secondary entities.
+  entity-translations:
+    status: done
+    comment: The weather values and the connection switch take their names from the translations (or from their device class). A channel is its own device and carries the name the user gave it.
+  exception-translations:
+    status: done
+    comment: The action, the commands of the entities, a failed poll and a failed setup raise with a translation key; the plain English text stays in the log.
+  icon-translations:
+    status: done
+    comment: No icon is set in code. The entities use the icon of their device class or platform; the icon of the action is in icons.json.
+  reconfiguration-flow:
+    status: done
+    comment: Reconfigure changes host and port of the serial device server after a check that a master answers there; the channels stay.
+  repair-issues:
+    status: done
+    comment: A master that has not answered thirty polls in a row gets a repair notice, withdrawn with the next answer.
   stale-devices:
     status: done
-    comment: A deleted channel (subentry) takes its device and entity with it.
+    comment: A deleted channel (subentry) takes its device and entity with it. Nothing is deleted automatically; async_remove_config_entry_device lets the user delete a device only when neither the master nor a channel provides it.
 
   # Platinum
   async-dependency:

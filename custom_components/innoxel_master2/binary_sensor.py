@@ -17,6 +17,9 @@ from .coordinator import Master2ConfigEntry, Master2Coordinator
 from .entity import Master2ChannelEntity, subentries_of_type
 from .sensor import add_when_weather_present
 
+# Read only: the values come from the coordinator.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

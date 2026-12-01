@@ -12,13 +12,26 @@
           "host": "Indirizzo IP o nome host del server seriale.",
           "port": "Porta TCP del server seriale (predefinita Moxa: 4001)."
         }
+      },
+      "reconfigure": {
+        "title": "Modifica l'indirizzo del master",
+        "description": "Indica il nuovo indirizzo del server seriale a cui è collegato il Master 2. I tuoi canali restano come sono.",
+        "data": {
+          "host": "Host",
+          "port": "Porta TCP"
+        },
+        "data_description": {
+          "host": "Indirizzo IP o nome host del server seriale.",
+          "port": "Porta TCP del server seriale (predefinita Moxa: 4001)."
+        }
       }
     },
     "error": {
       "cannot_connect": "Nessun Master 2 risponde a questo indirizzo. Controlla indirizzo e porta e se un altro programma (ad es. INNOXEL Setup) occupa la connessione."
     },
     "abort": {
-      "already_configured": "Questo master è già configurato."
+      "already_configured": "Questo master è già configurato.",
+      "reconfigure_successful": "L'indirizzo è stato modificato."
     }
   },
   "config_subentries": {
@@ -286,14 +299,29 @@
     }
   },
   "exceptions": {
+    "cannot_connect": {
+      "message": "Il master non risponde: {error}"
+    },
     "command_failed": {
       "message": "Il master non ha accettato il comando: {error}"
+    },
+    "connection_off": {
+      "message": "La connessione al master è disattivata."
     },
     "entry_not_unique": {
       "message": "Sono configurati più Innoxel Master 2, oppure nessuno. Scegline uno con config_entry_id."
     },
     "invalid_input_address": {
       "message": "{address} non è un indirizzo di ingresso valido. Usa I10-1 o GR28."
+    },
+    "update_failed": {
+      "message": "Non è stato possibile leggere il master: {error}"
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "{name} non risponde",
+      "description": "Il master «{name}» non risponde da più di mezzo minuto, i suoi canali non sono quindi disponibili.\n\nControlla che il server seriale sia alimentato e raggiungibile in rete, che il cavo seriale verso il master sia collegato e che nessun altro programma (ad es. INNOXEL Setup) occupi l'unica connessione del server seriale. Se il server seriale ha ricevuto un nuovo indirizzo, modificalo con **Riconfigura** nel menu della voce.\n\nQuesto avviso scompare da solo non appena il master risponde di nuovo."
     }
   },
   "services": {

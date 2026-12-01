@@ -11,7 +11,13 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from custom_components.innoxel_master2.client import checksum
+from custom_components.innoxel_master2.client import (
+    RC_OK,
+    Master2Client,
+    Master2CommandError,
+    Master2ConnectionError,
+    checksum,
+)
 
 HOST = "127.0.0.1"
 WEATHER_EXAMPLE = "8100000B7E0A141E28000023"  # valid, rain, 21.1 °C, 3.5 m/s
@@ -39,6 +45,8 @@ class FakeMaster:
         self.drop_next = 0  # close the connection instead of answering
         self.reject_keys: str | None = None  # return code for key commands
         self.lag = 0  # state polls a key needs before its outputs change
+        self.down = False  # MemoryClient only: nothing answers
+        self.clients: list[MemoryClient] = []  # MemoryClient only
         self._pending: list[tuple[int, list[tuple[int, int]]]] = []
         self.server: asyncio.Server | None = None
         self._writers: set[asyncio.StreamWriter] = set()
@@ -140,3 +148,52 @@ def no_refresh_delay(monkeypatch: pytest.MonkeyPatch) -> None:
     """Skip the pause between a key and the state read that follows it."""
     monkeypatch.setattr("custom_components.innoxel_master2.coordinator.REFRESH_STEP", 0)
     monkeypatch.setattr("custom_components.innoxel_master2.config_flow.REFRESH_STEP", 0)
+
+
+MEMORY_HOST = "device-server.invalid"
+MEMORY_PORT = 4001
+
+
+class MemoryClient(Master2Client):
+    """The client without a socket: a request is answered by a FakeMaster in
+    memory. Everything above the transport (commands, decoding, pause) is the
+    real client."""
+
+    def __init__(self, host: str, port: int, master: FakeMaster) -> None:
+        super().__init__(host, port)
+        self.master = master
+        self.closed = 0
+        master.clients.append(self)
+
+    async def close(self) -> None:
+        self.closed += 1
+
+    async def _request(self, command: str, *, data: bool, return_code: bool) -> str:
+        if self.paused:
+            raise Master2ConnectionError("The connection is switched off")
+        if self.master.down:
+            raise Master2ConnectionError("Cannot connect: nothing answers")
+        self.master.commands.append(command)
+        answer = self.master._answer(command).decode("ascii")
+        lines = [line[:-2] for line in answer.split(chr(13)) if line]
+        result = lines.pop(0) if data else ""
+        if data and result.startswith("F") and len(result) == 3:
+            raise Master2CommandError(result)
+        if return_code:
+            code = lines.pop(0)
+            if code != RC_OK:
+                raise Master2CommandError(code)
+        return result
+
+
+@pytest.fixture
+def memory_master(monkeypatch: pytest.MonkeyPatch) -> FakeMaster:
+    """A stand-in master that the integration reaches without any socket."""
+    fake = FakeMaster()
+
+    def client(host: str, port: int) -> MemoryClient:
+        return MemoryClient(host, port, fake)
+
+    monkeypatch.setattr("custom_components.innoxel_master2.Master2Client", client)
+    monkeypatch.setattr("custom_components.innoxel_master2.config_flow.Master2Client", client)
+    return fake

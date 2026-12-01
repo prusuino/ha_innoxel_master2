@@ -87,6 +87,56 @@ class Master2ConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the address of the serial device server of a master."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            address = {CONF_HOST: user_input[CONF_HOST], CONF_PORT: user_input[CONF_PORT]}
+            current = {CONF_HOST: entry.data[CONF_HOST], CONF_PORT: entry.data[CONF_PORT]}
+            if address == current:
+                # Nothing to check: the running integration holds the single
+                # connection of this device server, a second one would fail.
+                return self.async_abort(reason="reconfigure_successful")
+            for other in self.hass.config_entries.async_entries(DOMAIN):
+                if other.entry_id != entry.entry_id and address == {
+                    CONF_HOST: other.data[CONF_HOST],
+                    CONF_PORT: other.data[CONF_PORT],
+                }:
+                    return self.async_abort(reason="already_configured")
+            client = Master2Client(address[CONF_HOST], address[CONF_PORT])
+            try:
+                await client.get_revision()
+            except Master2Error:
+                errors["base"] = "cannot_connect"
+            finally:
+                await client.close()
+            if not errors:
+                # The update listener of the entry reloads it with the new
+                # address; the channels (subentries) are not touched.
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, **address}
+                )
+                return self.async_abort(reason="reconfigure_successful")
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_HOST): cv.string,
+                vol.Required(CONF_PORT): cv.port,
+            }
+        )
+        suggested = user_input or {
+            CONF_HOST: entry.data[CONF_HOST],
+            CONF_PORT: entry.data[CONF_PORT],
+        }
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
+        )
+
     @classmethod
     @callback
     def async_get_supported_subentry_types(

@@ -12,13 +12,26 @@
           "host": "IP address or host name of the serial device server.",
           "port": "TCP port of the serial device server (Moxa default: 4001)."
         }
+      },
+      "reconfigure": {
+        "title": "Change the address of the master",
+        "description": "Enter the new address of the serial device server the Master 2 is connected to. Your channels stay as they are.",
+        "data": {
+          "host": "Host",
+          "port": "TCP port"
+        },
+        "data_description": {
+          "host": "IP address or host name of the serial device server.",
+          "port": "TCP port of the serial device server (Moxa default: 4001)."
+        }
       }
     },
     "error": {
       "cannot_connect": "No Master 2 answers at this address. Check the address, the port and whether another program (e.g. INNOXEL Setup) holds the connection."
     },
     "abort": {
-      "already_configured": "This master is already configured."
+      "already_configured": "This master is already configured.",
+      "reconfigure_successful": "The address was changed."
     }
   },
   "config_subentries": {
@@ -286,14 +299,29 @@
     }
   },
   "exceptions": {
+    "cannot_connect": {
+      "message": "The master does not answer: {error}"
+    },
     "command_failed": {
       "message": "The master did not accept the command: {error}"
+    },
+    "connection_off": {
+      "message": "The connection to the master is switched off."
     },
     "entry_not_unique": {
       "message": "Several or no Innoxel Master 2 are set up. Select one with config_entry_id."
     },
     "invalid_input_address": {
       "message": "{address} is not a valid input address. Use I10-1 or GR28."
+    },
+    "update_failed": {
+      "message": "The master could not be read: {error}"
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "{name} does not answer",
+      "description": "The master \"{name}\" has not answered for more than half a minute, so its channels are unavailable.\n\nCheck that the serial device server has power and can be reached on the network, that the serial cable to the master is plugged in, and that no other program (e.g. INNOXEL Setup) holds the single connection of the device server. If the device server got a new address, change it with **Reconfigure** in the menu of the entry.\n\nThis notice disappears on its own as soon as the master answers again."
     }
   },
   "services": {

@@ -12,13 +12,26 @@
           "host": "Adresse IP ou nom d'hôte du serveur de port série.",
           "port": "Port TCP du serveur de port série (par défaut chez Moxa : 4001)."
         }
+      },
+      "reconfigure": {
+        "title": "Modifier l'adresse du master",
+        "description": "Indiquez la nouvelle adresse du serveur de port série auquel le Master 2 est raccordé. Vos canaux restent tels quels.",
+        "data": {
+          "host": "Hôte",
+          "port": "Port TCP"
+        },
+        "data_description": {
+          "host": "Adresse IP ou nom d'hôte du serveur de port série.",
+          "port": "Port TCP du serveur de port série (par défaut chez Moxa : 4001)."
+        }
       }
     },
     "error": {
       "cannot_connect": "Aucun Master 2 ne répond à cette adresse. Vérifiez l'adresse, le port et si un autre programme (p. ex. INNOXEL Setup) occupe la connexion."
     },
     "abort": {
-      "already_configured": "Ce master est déjà configuré."
+      "already_configured": "Ce master est déjà configuré.",
+      "reconfigure_successful": "L'adresse a été modifiée."
     }
   },
   "config_subentries": {
@@ -286,14 +299,29 @@
     }
   },
   "exceptions": {
+    "cannot_connect": {
+      "message": "Le master ne répond pas : {error}"
+    },
     "command_failed": {
       "message": "Le master n'a pas accepté la commande : {error}"
+    },
+    "connection_off": {
+      "message": "La connexion au master est désactivée."
     },
     "entry_not_unique": {
       "message": "Plusieurs Innoxel Master 2 sont configurés, ou aucun. Choisissez-en un avec config_entry_id."
     },
     "invalid_input_address": {
       "message": "{address} n'est pas une adresse d'entrée valide. Utilisez I10-1 ou GR28."
+    },
+    "update_failed": {
+      "message": "Le master n'a pas pu être lu : {error}"
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "{name} ne répond pas",
+      "description": "Le master « {name} » ne répond plus depuis plus d'une demi-minute, ses canaux sont donc indisponibles.\n\nVérifiez que le serveur de port série est alimenté et joignable sur le réseau, que le câble série vers le master est branché et qu'aucun autre programme (p. ex. INNOXEL Setup) n'occupe l'unique connexion du serveur de port série. Si le serveur de port série a reçu une nouvelle adresse, modifiez-la avec **Reconfigurer** dans le menu de l'entrée.\n\nCet avis disparaît de lui-même dès que le master répond à nouveau."
     }
   },
   "services": {

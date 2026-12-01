@@ -8,7 +8,8 @@ from datetime import timedelta
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -20,7 +21,14 @@ from .client import (
     States,
     Weather,
 )
-from .const import DOMAIN, REFRESH_STEP, REFRESH_TRIES, SCAN_INTERVAL, WEATHER_EVERY
+from .const import (
+    DOMAIN,
+    REFRESH_STEP,
+    REFRESH_TRIES,
+    SCAN_INTERVAL,
+    UNREACHABLE_ISSUE_AFTER,
+    WEATHER_EVERY,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,6 +74,8 @@ class Master2Coordinator(DataUpdateCoordinator[Master2Data]):
         self.master_device_id: str | None = None
         self._poll_count = 0
         self._weather: Weather | None = None
+        # Polls that failed in a row, for the repair notice.
+        self._failed_polls = 0
         self.device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
@@ -80,9 +90,45 @@ class Master2Coordinator(DataUpdateCoordinator[Master2Data]):
             if self._poll_count % WEATHER_EVERY == 0:
                 self._weather = await self.client.get_weather()
         except Master2Error as err:
-            raise UpdateFailed(str(err)) from err
+            # A read while the connection is switched off does not count.
+            if not self.client.paused:
+                self._failed_polls += 1
+                if self._failed_polls == UNREACHABLE_ISSUE_AFTER:
+                    self._async_report_unreachable()
+            raise UpdateFailed(
+                str(err),
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        self.async_clear_unreachable()
         self._poll_count += 1
         return Master2Data(states, self._weather)
+
+    @property
+    def _unreachable_issue_id(self) -> str:
+        return f"unreachable_{self.config_entry.entry_id}"
+
+    @callback
+    def _async_report_unreachable(self) -> None:
+        """Tell the user under Settings → Repairs that the master is silent."""
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._unreachable_issue_id,
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="unreachable",
+            translation_placeholders={"name": self.config_entry.title},
+        )
+
+    @callback
+    def async_clear_unreachable(self) -> None:
+        """Forget the failed polls and withdraw the repair notice."""
+        if self._failed_polls >= UNREACHABLE_ISSUE_AFTER:
+            ir.async_delete_issue(self.hass, DOMAIN, self._unreachable_issue_id)
+        self._failed_polls = 0
 
     @property
     def connected(self) -> bool:
@@ -98,8 +144,16 @@ class Master2Coordinator(DataUpdateCoordinator[Master2Data]):
             return
         self.update_interval = None
         await self.client.pause()
+        # Switched off on purpose: that is not a master that does not answer.
+        self.async_clear_unreachable()
         # Mark the data as stale so that all channels become unavailable.
-        self.async_set_update_error(UpdateFailed("The connection is switched off"))
+        self.async_set_update_error(
+            UpdateFailed(
+                "The connection is switched off",
+                translation_domain=DOMAIN,
+                translation_key="connection_off",
+            )
+        )
 
     async def async_send_key(
         self,

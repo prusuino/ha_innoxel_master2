@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Quality scale: Gold** (from Bronze), self-assessed; the per-rule status is in `quality_scale.yaml`. New for it: a **Reconfigure** dialog for the address of the serial device server (the channels stay), a **repair notice** when the master has not answered thirty polls in a row (it disappears on its own with the next answer), error messages of a failed poll and a failed setup in German, English, French and Italian, an icon for the `send_key` action, a device that nothing provides any more can be deleted by hand, parallel updates declared, and README sections *Use cases* and *Troubleshooting*. The tests now cover 97 % of the code and the test workflow fails below 95 %.
+- **Nothing changes for an existing installation**: entity ids, unique ids, names, values and history are the same as in 1.2.1 (a test compares them in all four languages), and the serial protocol, the polling and the way keys are sent are untouched. No entity is disabled by default. What you may notice: the repair notice while the master is unreachable, the **Reconfigure** entry in the menu of the integration, and the icon of the action.
+
 ## 1.2.1 — 2026-11-22
 
 - **Quick taps no longer switch the wrong way.** Several commands for the same master arriving at once (tapping a switch quickly in the UI, two automations) could all read the old state and all press the key, so an output ended on when it should be off or the other way round. Commands now run one at a time; each one reads the state the previous one left.

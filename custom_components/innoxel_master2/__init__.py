@@ -99,7 +99,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: Master2ConfigEntry) -> b
         revision = await client.get_revision()
     except Master2Error as err:
         await client.close()
-        raise ConfigEntryNotReady(str(err)) from err
+        raise ConfigEntryNotReady(
+            str(err),
+            translation_domain=DOMAIN,
+            translation_key="cannot_connect",
+            translation_placeholders={"error": str(err)},
+        ) from err
 
     coordinator = Master2Coordinator(hass, entry, client, revision)
     try:
@@ -129,5 +134,21 @@ async def async_unload_entry(hass: HomeAssistant, entry: Master2ConfigEntry) -> 
     """Unload a config entry and release the connection to the device server."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        entry.runtime_data.async_clear_unreachable()
         await entry.runtime_data.client.close()
     return unloaded
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: Master2ConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow deleting a device in the UI only when nothing provides it any more.
+
+    The devices are the master itself and one per channel (subentry); both are
+    part of the config entry, so the list is always complete. A device whose
+    channel still exists, or the master, is refused.
+    """
+    provided = {(DOMAIN, entry.entry_id)} | {
+        (DOMAIN, f"{entry.entry_id}_{subentry_id}") for subentry_id in entry.subentries
+    }
+    return not any(identifier in provided for identifier in device.identifiers)

@@ -16,6 +16,9 @@ WEATHER_EVERY = 30
 # change not be there yet, the read is repeated this often, this far apart.
 REFRESH_TRIES = 10
 REFRESH_STEP = 0.1
+# A repair notice appears when this many polls in a row have failed (half a
+# minute at one poll a second, longer when every poll runs into its timeout).
+UNREACHABLE_ISSUE_AFTER = 30
 
 # Subentry types: one subentry is one channel the user added.
 SUBENTRY_SWITCH = "switch"

@@ -12,13 +12,26 @@
           "host": "IP-Adresse oder Hostname des seriellen Geräteservers.",
           "port": "TCP-Port des seriellen Geräteservers (Moxa-Standard: 4001)."
         }
+      },
+      "reconfigure": {
+        "title": "Adresse des Masters ändern",
+        "description": "Gib die neue Adresse des seriellen Geräteservers an, an dem der Master 2 hängt. Deine Kanäle bleiben, wie sie sind.",
+        "data": {
+          "host": "Host",
+          "port": "TCP-Port"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname des seriellen Geräteservers.",
+          "port": "TCP-Port des seriellen Geräteservers (Moxa-Standard: 4001)."
+        }
       }
     },
     "error": {
       "cannot_connect": "Unter dieser Adresse antwortet kein Master 2. Prüfe Adresse und Port und ob ein anderes Programm (z. B. INNOXEL Setup) die Verbindung belegt."
     },
     "abort": {
-      "already_configured": "Dieser Master ist bereits eingerichtet."
+      "already_configured": "Dieser Master ist bereits eingerichtet.",
+      "reconfigure_successful": "Die Adresse wurde geändert."
     }
   },
   "config_subentries": {
@@ -286,14 +299,29 @@
     }
   },
   "exceptions": {
+    "cannot_connect": {
+      "message": "Der Master antwortet nicht: {error}"
+    },
     "command_failed": {
       "message": "Der Master hat den Befehl nicht angenommen: {error}"
+    },
+    "connection_off": {
+      "message": "Die Verbindung zum Master ist ausgeschaltet."
     },
     "entry_not_unique": {
       "message": "Es sind mehrere oder keine Innoxel Master 2 eingerichtet. Wähle einen mit config_entry_id."
     },
     "invalid_input_address": {
       "message": "{address} ist keine gültige Eingangsadresse. Verwende I10-1 oder GR28."
+    },
+    "update_failed": {
+      "message": "Der Master konnte nicht gelesen werden: {error}"
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "{name} antwortet nicht",
+      "description": "Der Master «{name}» antwortet seit mehr als einer halben Minute nicht, seine Kanäle sind deshalb nicht verfügbar.\n\nPrüfe, ob der serielle Geräteserver Strom hat und im Netzwerk erreichbar ist, ob das serielle Kabel zum Master steckt und ob kein anderes Programm (z. B. INNOXEL Setup) die einzige Verbindung des Geräteservers belegt. Hat der Geräteserver eine neue Adresse bekommen, ändere sie mit **Neu konfigurieren** im Menü des Eintrags.\n\nDieser Hinweis verschwindet von selbst, sobald der Master wieder antwortet."
     }
   },
   "services": {

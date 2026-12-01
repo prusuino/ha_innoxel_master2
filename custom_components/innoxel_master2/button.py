@@ -11,6 +11,10 @@ from .const import CONF_KEY, SUBENTRY_BUTTON
 from .coordinator import Master2ConfigEntry, Master2Coordinator
 from .entity import Master2ChannelEntity, subentries_of_type
 
+# No limit from Home Assistant: commands already run one at a time through
+# the command lock of the coordinator, requests through the lock of the client.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

@@ -7,7 +7,7 @@
 [![Validate](https://github.com/prusuino/ha_innoxel_master2/actions/workflows/validate.yml/badge.svg)](https://github.com/prusuino/ha_innoxel_master2/actions/workflows/validate.yml)
 [![Tests](https://github.com/prusuino/ha_innoxel_master2/actions/workflows/tests.yml/badge.svg)](https://github.com/prusuino/ha_innoxel_master2/actions/workflows/tests.yml)
 [![Home Assistant](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprusuino%2Fha_innoxel_master2%2Fmain%2Fhacs.json&query=%24.homeassistant&label=Home%20Assistant&suffix=%2B&color=41BDF5)](https://www.home-assistant.io/)
-[![Quality scale](https://img.shields.io/badge/Quality%20Scale-Bronze-cd7f32.svg)](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+[![Quality scale](https://img.shields.io/badge/Quality%20Scale-Gold-d4af37.svg)](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
 <a href="https://www.buymeacoffee.com/prusuino"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="20"></a>
 
 A native Home Assistant custom integration for the **Innoxel Master 2** (NOXmaster) home automation controller. The Master 2 has no network port; the integration talks to it through a serial device server such as a Moxa NPort — no cloud, no extra gateway software.
@@ -49,6 +49,15 @@ In addition:
 - **Weather station**: temperature, wind speed, sun east/south/west, twilight and a rain sensor. They are created the first time the master reports valid weather data, so an installation without a weather station gets no empty entities.
 - **Connection to the master**: a switch that releases the device server, see [Working with INNOXEL Setup](#working-with-innoxel-setup).
 - **Action `innoxel_master2.send_key`**: sends a key impulse, or `press` and `release` separately for a long key press (dimming, jogging a blind).
+
+## Use cases
+
+- **Keep the Master 2 and get Home Assistant on top.** The installation stays as it is — wall buttons, scenes and timers keep running in the master — and its lights, sockets and blinds appear in Home Assistant next to everything else in the house.
+- **Blinds by sun, wind and rain.** Close the blinds on the west side when the weather station reports strong sun there, and open them when the wind picks up or rain starts; the weather values of the master are ordinary sensors.
+- **Scenes of the master from anywhere.** A key channel turns a scene programmed in INNOXEL Setup ("all off", "evening") into a button for dashboards, automations and voice assistants.
+- **Presence and time.** Switch lights with motion sensors, door contacts or the sun position that the master itself does not know.
+- **See what the master sees.** A sensor channel shows a 230 V input module or a flag of the master (night setback, a weather function) and can trigger automations or notifications.
+- **A light that was left on.** Because the state is the real state of the output, a notification "cellar light on for an hour" is reliable, whoever switched it.
 
 ### Addresses
 
@@ -113,6 +122,8 @@ Requires Home Assistant **2025.4** or newer.
 For a switch or a light the output address can stay empty. The integration then presses the key twice and watches which output changes — the output ends in the state it had. Use this only where a brief switching does no harm, and enter the address by hand otherwise.
 
 Every channel can be changed later through its **Reconfigure** menu, or deleted.
+
+When the serial device server gets a new address, choose **Reconfigure** in the menu (⋮) of the entry and enter the new host and port. The integration checks that a master answers there and reloads; your channels, entities and their history stay.
 
 ## FAQ: access to the Master 2
 
@@ -186,6 +197,46 @@ The switch is on after every restart of Home Assistant. Automations that send ke
 
 The master has no push channel. The integration reads the state of all outputs and dimmers every second and the weather station every thirty seconds; after a key that Home Assistant sent, the state is read back at once (about a tenth of a second on the test bench). A change made at a wall button shows up after one second at the latest.
 
+## Troubleshooting
+
+**"No Master 2 answers at this address" during setup or Reconfigure**
+
+- Check the host and the TCP port, and that the device server answers a ping.
+- The device server accepts one connection. Close INNOXEL Setup, the manufacturer's remote control and anything else that uses it.
+- Check the [serial settings](#serial-device-server): 115200 baud, 8 data bits, no parity, *TCP Server Mode*. On a Moxa NPort the settings only apply after **Save/Restart**.
+- Check the serial cable between the device server and the master, and that the master has firmware 9.00 or newer.
+- Reconfigure to the *same* device server under another name (host name instead of IP address) fails while the integration is running, because the integration holds the single connection. Turn off the switch **Connection to the master** first.
+
+**All channels are unavailable**
+
+- Is the switch **Connection to the master** off? It is meant to be switched off while you work with INNOXEL Setup, and all channels are unavailable for that time.
+- Otherwise the master does not answer. After thirty failed polls in a row (half a minute, or up to a few minutes when every attempt runs into its timeout) a notice appears under **Settings → System → Repairs**; it names the points to check and disappears on its own with the next answer. The integration keeps trying every second, nothing has to be restarted.
+- If the device server got a new address from your router, enter it with **Reconfigure** and give the device server a fixed address.
+
+**A switch or light does nothing, or shows the wrong state**
+
+- The integration presses a key and reads an output. Press the same key in INNOXEL Setup or at the wall: if the output does not follow, the key is not programmed to toggle this output.
+- Check the output address of the channel. A wrong address shows the state of another output, and the integration then presses the key when it should not.
+- A key that switches several outputs, or one that does not toggle (only on, or only off), does not fit a switch channel. Program a separate (virtual) key that toggles exactly this output.
+
+**"The output could not be detected"**
+
+Pressing the key did not change exactly one output: the key switches nothing, several outputs, or something else switched at the same moment. Enter the output address by hand.
+
+**A blind does not stop, or starts instead of stopping**
+
+Without the two motor outputs the integration only knows the direction of its own last command. Enter the motor outputs in the channel, then the direction is read from the master, also after a start at the wall button.
+
+**No weather entities**
+
+They are created the first time the master reports valid weather data. Without a weather station, or while the master flags its data as invalid, there are none.
+
+**An action fails with "The master did not accept the command"**
+
+The text ends with the reason. `Master returned F..` is a return code of the master: it refused the key. `The connection is switched off` means the switch **Connection to the master** is off.
+
+For anything else, attach the [diagnostics](#diagnostics) file to a bug report.
+
 ## Diagnostics
 
 **Download diagnostics** in the entry's menu (⋮) under **Settings → Devices & services → Innoxel Master 2** gives one file with the firmware revision, the raw state and weather answers of the master exactly as they came over the serial line, your channels with their addresses, and the entities with their current state. The address of the serial device server is redacted; the names of your channels stay readable. Attach the file to a bug report — with the raw answers a dimmer value or a weather value can be checked without access to your installation.
@@ -197,7 +248,7 @@ The master has no push channel. The integration reads the state of all outputs a
 
 ## Quality scale
 
-The integration declares **Bronze** on the [Home Assistant integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/): a config flow with tests, unique ids for every entity, brand images, installation and removal instructions, a connection check before an entry is created, no duplicate entries, runtime data on the config entry, a documented action, and the other Bronze rules. The tier is self-assessed, as it is for every custom integration; the per-rule status, including what is still open for Silver and Gold, is in `custom_components/innoxel_master2/quality_scale.yaml`.
+The integration declares **Gold** on the [Home Assistant integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). Bronze: a config flow with tests, unique ids for every entity, brand images, installation and removal instructions, a connection check before an entry is created, no duplicate entries, runtime data on the config entry, a documented action. Silver on top of it: entities turn unavailable when the master does not answer and that is logged once, entries unload cleanly, every setup parameter is documented, the action and the commands fail with a clear error, parallel updates are declared, and the tests cover more than 95 % of the code (the test workflow fails below that). Gold on top of that: a device for the master and one per channel, a device that nothing provides any more can be deleted, a diagnostics download, a repair notice when the master stays silent, a Reconfigure flow for the address of the device server, entity names, the action icon and error messages from the translation files in German, English, French and Italian, and documentation of the data updates, use cases, examples, known limitations and troubleshooting. No entity is disabled by default, because every entity is a channel you added or a primary value; discovery and automatically added devices do not apply, because a serial device server does not announce the master and the master does not report its channels. Open for Platinum: strict typing. The tier is self-assessed, as it is for every custom integration; the per-rule status is in `custom_components/innoxel_master2/quality_scale.yaml`.
 
 ## Known limitations
 

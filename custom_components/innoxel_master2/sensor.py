@@ -18,6 +18,9 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .client import Weather
 from .coordinator import Master2ConfigEntry, Master2Coordinator
 
+# Read only: the values come from the coordinator.
+PARALLEL_UPDATES = 0
+
 
 @dataclass(frozen=True, kw_only=True)
 class Master2SensorDescription(SensorEntityDescription):
