@@ -2,7 +2,7 @@
 
 ![Innoxel Master 2](readme_header.png)
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/prusuino/ha_innoxel_master2/blob/main/LICENSE)
 [![Release](https://img.shields.io/github/v/release/prusuino/ha_innoxel_master2)](https://github.com/prusuino/ha_innoxel_master2/releases)
 [![Validate](https://github.com/prusuino/ha_innoxel_master2/actions/workflows/validate.yml/badge.svg)](https://github.com/prusuino/ha_innoxel_master2/actions/workflows/validate.yml)
 [![Tests](https://github.com/prusuino/ha_innoxel_master2/actions/workflows/tests.yml/badge.svg)](https://github.com/prusuino/ha_innoxel_master2/actions/workflows/tests.yml)
@@ -47,7 +47,7 @@ The Master 2 predates the network-enabled Master 3: its only interface is an RS-
 In addition:
 
 - **Weather station**: temperature, wind speed, sun east/south/west, twilight and a rain sensor. They are created the first time the master reports valid weather data, so an installation without a weather station gets no empty entities.
-- **Connection to the master**: a switch that releases the device server, see [Working with INNOXEL Setup](#working-with-innoxel-setup).
+- **Connection to the master**: a switch that releases the device server, see [Working with INNOXEL Setup](https://github.com/prusuino/ha_innoxel_master2#working-with-innoxel-setup).
 - **Action `innoxel_master2.send_key`**: sends a key impulse, or `press` and `release` separately for a long key press (dimming, jogging a blind).
 
 ## Use cases
@@ -132,7 +132,7 @@ The Master 2 has no network port and no user accounts. Home Assistant reaches it
 ### What you need
 
 - An Innoxel Master 2 with **firmware 9.00 or newer** (the version Innoxel names for its own remote control, which uses the same interface; the revision is shown on the device page after setup), connected by RS-232 to a **serial device server** (serial-to-Ethernet converter). A Moxa NPort 5110 is tested; other device servers with a raw TCP server mode should work the same way.
-- The device server configured as described in [Serial device server](#serial-device-server).
+- The device server configured as described in [Serial device server](https://github.com/prusuino/ha_innoxel_master2#serial-device-server).
 - **Keys programmed in INNOXEL Setup** for everything Home Assistant should control. The integration operates the installation the way a wall button does; it cannot switch an output directly. Virtual keys (touch panel events) are ideal: they need no hardware and do not collide with real buttons.
 
 ### Serial device server
@@ -203,7 +203,7 @@ The master has no push channel. The integration reads the state of all outputs a
 
 - Check the host and the TCP port, and that the device server answers a ping.
 - The device server accepts one connection. Close INNOXEL Setup, the manufacturer's remote control and anything else that uses it.
-- Check the [serial settings](#serial-device-server): 115200 baud, 8 data bits, no parity, *TCP Server Mode*. On a Moxa NPort the settings only apply after **Save/Restart**.
+- Check the [serial settings](https://github.com/prusuino/ha_innoxel_master2#serial-device-server): 115200 baud, 8 data bits, no parity, *TCP Server Mode*. On a Moxa NPort the settings only apply after **Save/Restart**.
 - Check the serial cable between the device server and the master, and that the master has firmware 9.00 or newer.
 - Reconfigure to the *same* device server under another name (host name instead of IP address) fails while the integration is running, because the integration holds the single connection. Turn off the switch **Connection to the master** first.
 
@@ -235,7 +235,7 @@ They are created the first time the master reports valid weather data. Without a
 
 The text ends with the reason. `Master returned F..` is a return code of the master: it refused the key. `The connection is switched off` means the switch **Connection to the master** is off.
 
-For anything else, attach the [diagnostics](#diagnostics) file to a bug report.
+For anything else, attach the [diagnostics](https://github.com/prusuino/ha_innoxel_master2#diagnostics) file to a bug report.
 
 ## Diagnostics
 
@@ -257,7 +257,7 @@ The integration declares **Gold** on the [Home Assistant integration quality sca
 - A dimmer cannot be set to a value, only operated with its key; the value range of `dim_value` is unverified.
 - The position of a blind is unknown to the master.
 - Key presses at wall buttons are not reported, only their effect on the outputs.
-- One TCP connection per device server, see [Working with INNOXEL Setup](#working-with-innoxel-setup).
+- One TCP connection per device server, see [Working with INNOXEL Setup](https://github.com/prusuino/ha_innoxel_master2#working-with-innoxel-setup).
 
 ## Disclaimer
 
@@ -267,7 +267,7 @@ This integration is provided **as-is, without any warranty**. It controls real h
 
 Copyright (C) 2026 prusuino
 
-Source code: GNU General Public License v3.0 (GPL-3.0) — see [LICENSE](LICENSE). You may use, change and share it; if you pass it on, changed or built into something else, that has to be under the same licence and with its source code. It comes without any warranty. Not affiliated with Innoxel.
+Source code: GNU General Public License v3.0 (GPL-3.0) — see [LICENSE](https://github.com/prusuino/ha_innoxel_master2/blob/main/LICENSE). You may use, change and share it; if you pass it on, changed or built into something else, that has to be under the same licence and with its source code. It comes without any warranty. Not affiliated with Innoxel.
 
 ## Related integrations
 
