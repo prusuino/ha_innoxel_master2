@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 — 2026-12-15
+
+- **README rewritten.** Short highlights at the top, the features as chapters of their own before the installation, then automations and troubleshooting. All links are full links, so they also work where the README is shown outside GitHub.
+- Nothing changes in how the integration works.
+
 ## 1.3.0 — 2026-12-01
 
 - **Quality scale: Gold** (from Bronze), self-assessed; the per-rule status is in `quality_scale.yaml`. New for it: a **Reconfigure** dialog for the address of the serial device server (the channels stay), a **repair notice** when the master has not answered thirty polls in a row (it disappears on its own with the next answer), error messages of a failed poll and a failed setup in German, English, French and Italian, an icon for the `send_key` action, a device that nothing provides any more can be deleted by hand, parallel updates declared, and README sections *Use cases* and *Troubleshooting*. The tests now cover 97 % of the code and the test workflow fails below 95 %.
