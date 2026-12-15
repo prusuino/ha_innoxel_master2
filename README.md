@@ -20,14 +20,18 @@ For the **Innoxel Master 3** use [ha_innoxel_master3](https://github.com/prusuin
 
 ## Highlights
 
-- **Local and direct**: talks the serial protocol of the master through a serial device server on your own network — no cloud, no extra gateway software.
-- **Works like a wall button**: Home Assistant presses the keys you programmed in INNOXEL Setup and reads the real state of the outputs back.
-- **Switches and lights with true state**: a command only presses the key when the output is in the other state, so two automations never cancel each other out.
-- **Blinds**: one key impulse runs a blind to its end position, an impulse while it moves stops it.
-- **Outputs found for you**: leave the output address empty and the integration detects which output a key switches.
-- **Weather station**: temperature, wind speed, sun brightness east/south/west, twilight and rain appear on their own when a weather station is connected.
-- **Long key presses**: the `send_key` action sends an impulse, or press and release separately.
-- **INNOXEL Setup stays usable**: one switch releases the connection to the device server while you reprogram the master.
+- **Works like a wall button**: Home Assistant presses the keys you programmed in INNOXEL Setup
+- **Switches and lights with true state**: the real state of the outputs is read back from the master
+- **Blinds**: one key impulse is a full run to the end position, an impulse while it moves stops it
+- **Outputs found for you**: leave the output address empty and the output a key switches is detected
+- **Weather station**: temperature, wind, sun brightness, twilight and rain appear on their own
+- **Long key presses**: the `send_key` action sends press and release separately
+- **INNOXEL Setup stays usable**: one switch releases the connection while you reprogram the master
+- **Local and direct**: the master's serial protocol through a serial device server, no cloud
+
+[![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=prusuino&repository=ha_innoxel_master2&category=integration)
+
+A command to a switch or a light only presses the key when the output is in the other state, so two automations never cancel each other out.
 
 ## Why this exists
 
@@ -93,6 +97,10 @@ To jog a blind, send a long key press with the action:
     address: I12-1
     action: release
 ```
+
+## Polling
+
+The master has no push channel. The integration reads the state of all outputs and dimmers every second and the weather station every thirty seconds; after a key that Home Assistant sent, the state is read back at once (about a tenth of a second on the test bench). A change made at a wall button shows up after one second at the latest.
 
 ## Installation
 
@@ -193,9 +201,10 @@ Before you change the programming of the master with INNOXEL Setup:
 
 The switch is on after every restart of Home Assistant. Automations that send keys fail with an error while the connection is switched off.
 
-## Polling
+## Removal
 
-The master has no push channel. The integration reads the state of all outputs and dimmers every second and the weather station every thirty seconds; after a key that Home Assistant sent, the state is read back at once (about a tenth of a second on the test bench). A change made at a wall button shows up after one second at the latest.
+1. **Settings → Devices & services → Innoxel Master 2**, open the entry's menu (⋮) and choose **Delete**. The entities and their history go with the entry; the master itself is not changed.
+2. Remove the integration itself in the **Marketplace** (or HACS), then restart Home Assistant. With a manual installation, delete `custom_components/innoxel_master2` instead.
 
 ## Troubleshooting
 
@@ -240,11 +249,6 @@ For anything else, attach the [diagnostics](https://github.com/prusuino/ha_innox
 ## Diagnostics
 
 **Download diagnostics** in the entry's menu (⋮) under **Settings → Devices & services → Innoxel Master 2** gives one file with the firmware revision, the raw state and weather answers of the master exactly as they came over the serial line, your channels with their addresses, and the entities with their current state. The address of the serial device server is redacted; the names of your channels stay readable. Attach the file to a bug report — with the raw answers a dimmer value or a weather value can be checked without access to your installation.
-
-## Removal
-
-1. **Settings → Devices & services → Innoxel Master 2**, open the entry's menu (⋮) and choose **Delete**. The entities and their history go with the entry; the master itself is not changed.
-2. Remove the integration itself in the **Marketplace** (or HACS), then restart Home Assistant. With a manual installation, delete `custom_components/innoxel_master2` instead.
 
 ## Quality scale
 
