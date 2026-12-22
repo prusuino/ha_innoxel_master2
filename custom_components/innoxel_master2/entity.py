@@ -60,6 +60,21 @@ class Master2ChannelEntity(CoordinatorEntity[Master2Coordinator]):
             info["via_device"] = (DOMAIN, entry_id)
         self._attr_device_info = info
 
+    async def _refresh_states(self) -> None:
+        """Read the states right before a key that depends on them.
+
+        Without a fresh state no key may follow: decided on an old one, it
+        would switch the wrong way.
+        """
+        await self.coordinator.async_refresh()
+        if not self.coordinator.last_update_success:
+            error = self.coordinator.last_exception
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={"error": str(error)},
+            ) from error
+
     async def _send_key(
         self,
         address: Address,

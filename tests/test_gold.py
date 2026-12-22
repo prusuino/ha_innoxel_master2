@@ -372,6 +372,113 @@ async def test_a_blind_that_opens_is_stopped_with_the_up_key(
     assert memory_master.outputs == set()
 
 
+def two_way_blind(memory_master: FakeMaster) -> ConfigSubentryData:
+    """A blind whose motor outputs are known."""
+    memory_master.wiring[(12, 1)] = [(2, 0)]
+    memory_master.wiring[(12, 2)] = [(2, 1)]
+    return channel("cover", "Blind", key_up="I12-1", key_down="I12-2", output_up="O2-0", output_down="O2-1")
+
+
+async def test_a_blind_that_moves_is_not_stopped_by_the_same_command_again(
+    hass: HomeAssistant, memory_master: FakeMaster
+) -> None:
+    entry = await setup(hass, two_way_blind(memory_master))
+    cover = channel_entity(hass, entry, "Blind")
+    for service, key, state in (("open_cover", 1, "opening"), ("close_cover", 2, "closing")):
+        memory_master.keys.clear()
+        memory_master.outputs.clear()
+        for _ in range(2):
+            await hass.services.async_call("cover", service, {"entity_id": cover}, blocking=True)
+        assert memory_master.keys == [(12, key, 2)]
+        assert hass.states.get(cover).state == state
+
+
+async def test_a_blind_is_stopped_before_it_runs_the_other_way(
+    hass: HomeAssistant, memory_master: FakeMaster
+) -> None:
+    entry = await setup(hass, two_way_blind(memory_master))
+    cover = channel_entity(hass, entry, "Blind")
+    await hass.services.async_call("cover", "close_cover", {"entity_id": cover}, blocking=True)
+    memory_master.lag = 2  # the motor output takes a few polls to go off
+    await hass.services.async_call("cover", "open_cover", {"entity_id": cover}, blocking=True)
+    assert memory_master.keys == [(12, 2, 2), (12, 2, 2), (12, 1, 2)]
+    memory_master._answer("y")
+    memory_master._answer("y")
+    assert memory_master.outputs == {(2, 0)}
+
+
+async def test_a_blind_that_does_not_stop_gets_no_further_impulse(
+    hass: HomeAssistant, memory_master: FakeMaster
+) -> None:
+    entry = await setup(hass, two_way_blind(memory_master))
+    cover = channel_entity(hass, entry, "Blind")
+    memory_master.outputs = {(2, 1)}
+    memory_master.wiring.clear()
+    with pytest.raises(HomeAssistantError) as raised:
+        await hass.services.async_call("cover", "open_cover", {"entity_id": cover}, blocking=True)
+    assert raised.value.translation_key == "blind_still_moving"
+    assert memory_master.keys == [(12, 2, 2)]
+
+
+async def test_a_stop_long_after_the_command_starts_nothing(
+    hass: HomeAssistant, memory_master: FakeMaster, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without motor outputs: the blind arrived long ago, an impulse would start it."""
+    entry = await setup(hass, channel("cover", "Blind", key_up="I12-1", key_down="I12-2"))
+    cover = channel_entity(hass, entry, "Blind")
+    await hass.services.async_call("cover", "open_cover", {"entity_id": cover}, blocking=True)
+    monkeypatch.setattr("custom_components.innoxel_master2.cover.MOVE_TIMEOUT", -1)
+    await hass.services.async_call("cover", "stop_cover", {"entity_id": cover}, blocking=True)
+    assert memory_master.keys == [(12, 1, 2)]
+
+
+async def test_no_key_is_pressed_when_the_state_cannot_be_read(
+    hass: HomeAssistant, memory_master: FakeMaster
+) -> None:
+    memory_master.outputs = {(0, 3), (2, 0)}
+    memory_master.dimmers[(0, 2)] = 120
+    blind = two_way_blind(memory_master)
+    entry = await setup(
+        hass,
+        channel("switch", "Lamp", key="I10-1", output="O0-3"),
+        channel("dimmer", "Table", key="I10-3", dimmer="D0-2"),
+        blind,
+    )
+    memory_master.mute = {"y"}  # only the state read fails, a key would get through
+    for domain, service, title in (
+        ("switch", "turn_off", "Lamp"),
+        ("light", "turn_off", "Table"),
+        ("cover", "stop_cover", "Blind"),
+        ("cover", "close_cover", "Blind"),
+    ):
+        entity = channel_entity(hass, entry, title)
+        with pytest.raises(HomeAssistantError) as raised:
+            await hass.services.async_call(domain, service, {"entity_id": entity}, blocking=True)
+        assert raised.value.translation_key == "update_failed"
+        memory_master.mute = set()
+        await entry.runtime_data.async_refresh()  # available again
+        memory_master.mute = {"y"}
+    assert memory_master.keys == []
+
+
+async def test_a_key_whose_answer_is_lost_is_judged_by_its_effect(
+    hass: HomeAssistant, memory_master: FakeMaster
+) -> None:
+    memory_master.wiring[(10, 1)] = [(0, 3)]
+    entry = await setup(hass, channel("switch", "Lamp", key="I10-1", output="O0-3"))
+    lamp = channel_entity(hass, entry, "Lamp")
+    memory_master.mute = {"Y"}
+    await hass.services.async_call("switch", "turn_on", {"entity_id": lamp}, blocking=True)
+    assert memory_master.keys == [(10, 1, 2)]
+    assert hass.states.get(lamp).state == STATE_ON
+    # the output did not follow: the command failed
+    memory_master.wiring.clear()
+    with pytest.raises(HomeAssistantError) as raised:
+        await hass.services.async_call("switch", "turn_off", {"entity_id": lamp}, blocking=True)
+    assert raised.value.translation_key == "command_failed"
+    assert memory_master.keys == [(10, 1, 2)] * 2
+
+
 async def test_weather_entities_appear_when_a_station_answers_later(
     hass: HomeAssistant, memory_master: FakeMaster
 ) -> None:

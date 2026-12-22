@@ -299,6 +299,9 @@
     }
   },
   "exceptions": {
+    "blind_still_moving": {
+      "message": "The blind is still moving in the other direction after the stop. It was not started again."
+    },
     "cannot_connect": {
       "message": "The master does not answer: {error}"
     },

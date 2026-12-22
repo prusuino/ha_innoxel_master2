@@ -16,6 +16,12 @@ WEATHER_EVERY = 30
 # change not be there yet, the read is repeated this often, this far apart.
 REFRESH_TRIES = 10
 REFRESH_STEP = 0.1
+# Seconds between stopping a blind and starting it in the other direction.
+REVERSE_PAUSE = 0.5
+# Seconds after its last command during which a blind without known motor
+# outputs may still be moving. A full run usually takes 20 to 60 seconds;
+# later a stop impulse would start the blind instead of stopping it.
+MOVE_TIMEOUT = 65
 # A repair notice appears when this many polls in a row have failed (half a
 # minute at one poll a second, longer when every poll runs into its timeout).
 UNREACHABLE_ISSUE_AFTER = 30

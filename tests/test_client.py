@@ -1,6 +1,8 @@
 """The serial protocol client: framing, addresses, decoding, reconnecting."""
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from custom_components.innoxel_master2.client import (
@@ -18,7 +20,7 @@ from custom_components.innoxel_master2.client import (
     parse_address,
 )
 
-from .conftest import HOST, WEATHER_EXAMPLE, FakeMaster
+from .conftest import HOST, WEATHER_EXAMPLE, FakeMaster, frame
 
 
 def test_checksum_is_the_byte_sum_modulo_256_in_upper_case_hex() -> None:
@@ -161,6 +163,75 @@ async def test_a_dropped_connection_is_reopened_once(master: FakeMaster) -> None
         master.drop_next = 2
         with pytest.raises(Master2ConnectionError):
             await client.get_revision()
+    finally:
+        await client.close()
+
+
+async def test_an_impulse_without_an_answer_is_not_sent_again(master: FakeMaster) -> None:
+    """The master may have carried it out: a second one would undo it."""
+    client = Master2Client(HOST, master.port, timeout=0.1)
+    try:
+        await client.get_revision()
+        master.mute = {"Y"}
+        with pytest.raises(Master2ConnectionError):
+            await client.send_key(Address("I", 10, 1))
+        assert master.keys == [(10, 1, KEY_IMPULSE)]
+        # A release may be repeated, and must be: the key would stay held.
+        with pytest.raises(Master2ConnectionError):
+            await client.send_key(Address("I", 10, 1), KEY_RELEASE)
+        assert master.keys[1:] == [(10, 1, KEY_RELEASE)] * 2
+    finally:
+        await client.close()
+
+
+async def test_an_impulse_is_sent_on_a_new_connection_when_the_old_one_is_closed(
+    master: FakeMaster,
+) -> None:
+    client = Master2Client(HOST, master.port)
+    try:
+        await client.get_revision()
+        for writer in list(master._writers):
+            writer.close()
+        assert client._reader is not None
+        while not client._reader.at_eof():
+            await asyncio.sleep(0)
+        await client.send_key(Address("I", 10, 1))
+        assert master.keys == [(10, 1, KEY_IMPULSE)]
+        assert master.connections == 2
+    finally:
+        await client.close()
+
+
+async def test_a_cancelled_request_does_not_shift_the_answers(master: FakeMaster) -> None:
+    """The answer nobody waits for any more must not go to the next command."""
+    client = Master2Client(HOST, master.port)
+    try:
+        await client.get_revision()
+        pressed = asyncio.create_task(client.send_key(Address("I", 10, 1)))
+        while not master.keys:
+            await asyncio.sleep(0)
+        pressed.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pressed
+        for outputs in ({(0, 1)}, {(0, 2)}):
+            master.outputs = outputs
+            assert (await client.get_states()).outputs_on() == outputs
+        await client.send_key(Address("I", 10, 2))
+        assert master.keys == [(10, 1, KEY_IMPULSE), (10, 2, KEY_IMPULSE)]
+    finally:
+        await client.close()
+
+
+async def test_a_stray_return_code_does_not_shift_the_answers(master: FakeMaster) -> None:
+    client = Master2Client(HOST, master.port)
+    answer = master._answer
+    master._answer = lambda command: frame("F00") + answer(command)  # type: ignore[method-assign]
+    try:
+        with pytest.raises(Master2CommandError):
+            await client.get_states()
+        master._answer = answer  # type: ignore[method-assign]
+        master.outputs = {(0, 1)}
+        assert (await client.get_states()).outputs_on() == {(0, 1)}
     finally:
         await client.close()
 

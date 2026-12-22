@@ -299,6 +299,9 @@
     }
   },
   "exceptions": {
+    "blind_still_moving": {
+      "message": "Die Store fährt nach dem Stopp noch in die andere Richtung. Sie wurde nicht neu gestartet."
+    },
     "cannot_connect": {
       "message": "Der Master antwortet nicht: {error}"
     },

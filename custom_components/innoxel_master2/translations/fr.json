@@ -299,6 +299,9 @@
     }
   },
   "exceptions": {
+    "blind_still_moving": {
+      "message": "Le store se déplace encore dans l'autre sens après l'arrêt. Il n'a pas été redémarré."
+    },
     "cannot_connect": {
       "message": "Le master ne répond pas : {error}"
     },

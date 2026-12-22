@@ -299,6 +299,9 @@
     }
   },
   "exceptions": {
+    "blind_still_moving": {
+      "message": "La tapparella si muove ancora nell'altra direzione dopo l'arresto. Non è stata riavviata."
+    },
     "cannot_connect": {
       "message": "Il master non risponde: {error}"
     },

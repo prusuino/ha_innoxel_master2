@@ -79,8 +79,8 @@ For inputs the event number shown in INNOXEL Setup works as well: `GR28` is the 
 
 A blind is driven by its two keys, exactly like the wall button:
 
-- **Open / close** sends a short impulse on the up or down key, which is a full run to the end position.
-- **Stop** sends an impulse on the key of the running direction. With the motor outputs configured the direction is read from the master; without them the integration uses the direction of its own last command.
+- **Open / close** sends a short impulse on the up or down key, which is a full run to the end position. With the motor outputs configured, a blind that already runs in that direction is left alone, and one that runs in the other direction is stopped first and then started; without them the impulse is sent as it is, and on a moving blind it only stops the blind.
+- **Stop** sends an impulse on the key of the running direction. With the motor outputs configured the direction is read from the master; without them the integration uses the direction of its own last command, for about a minute after it (later the blind has arrived, and an impulse would start it).
 - The master does not know the position of a blind, so the cover reports only *opening* and *closing* (with the motor outputs configured) and no position.
 
 To jog a blind, send a long key press with the action:

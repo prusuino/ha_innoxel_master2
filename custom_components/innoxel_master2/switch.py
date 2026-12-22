@@ -55,7 +55,7 @@ class Master2ToggleEntity(Master2ChannelEntity):
         # Under the lock, so that a second command waits for this one and
         # then sees the state it left.
         async with self.coordinator.command_lock:
-            await self.coordinator.async_refresh()
+            await self._refresh_states()
             if self.is_on != on:
                 await self._send_key(self._key, done=lambda: self.is_on == on)
 

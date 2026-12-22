@@ -17,6 +17,7 @@ from .client import (
     KEY_IMPULSE,
     Address,
     Master2Client,
+    Master2CommandError,
     Master2Error,
     States,
     Weather,
@@ -167,7 +168,17 @@ class Master2Coordinator(DataUpdateCoordinator[Master2Data]):
         the output is on). While it has not, the states are read again a few
         times; without it they are read once.
         """
-        await self.client.send_key(address, action)
+        try:
+            await self.client.send_key(address, action)
+        except Master2CommandError:
+            raise
+        except Master2Error:
+            # The answer is missing, but the master may have carried out the
+            # key. It is not sent again; the states tell what happened.
+            await self.async_refresh()
+            if done is not None and self.last_update_success and done():
+                return
+            raise
         await self.async_refresh()
         if done is None:
             return

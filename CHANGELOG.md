@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 — 2026-12-22
+
+- **Fixed: a light went on and straight off again, and a blind started and stopped, when the master's answer to a key was lost.** The key is no longer sent twice.
+- **Fixed: states lagged one step behind** after a script was stopped during a command.
+- **Blinds with motor outputs configured:** "open" on a blind that is already opening no longer stops it, and a blind running the other way is stopped first and then runs in the wanted direction.
+- **Blinds without motor outputs:** Stop more than about a minute after the last command no longer starts the blind.
+- When the state cannot be read right before a command, an error is shown and nothing is switched.
+
 ## 1.3.1 — 2026-12-15
 
 - **README rewritten.** Short highlights at the top, the features as chapters of their own before the installation, then automations and troubleshooting. All links are full links, so they also work where the README is shown outside GitHub.

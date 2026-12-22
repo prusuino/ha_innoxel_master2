@@ -44,6 +44,7 @@ class FakeMaster:
         self.connections = 0
         self.drop_next = 0  # close the connection instead of answering
         self.reject_keys: str | None = None  # return code for key commands
+        self.mute: set[str] = set()  # first letters of commands carried out without an answer
         self.lag = 0  # state polls a key needs before its outputs change
         self.down = False  # MemoryClient only: nothing answers
         self.clients: list[MemoryClient] = []  # MemoryClient only
@@ -92,7 +93,10 @@ class FakeMaster:
                 if self.drop_next:
                     self.drop_next -= 1
                     return
-                writer.write(self._answer(command))
+                answer = self._answer(command)
+                if command[0] in self.mute:
+                    continue
+                writer.write(answer)
                 await writer.drain()
         finally:
             self._writers.discard(writer)
@@ -148,6 +152,7 @@ def no_refresh_delay(monkeypatch: pytest.MonkeyPatch) -> None:
     """Skip the pause between a key and the state read that follows it."""
     monkeypatch.setattr("custom_components.innoxel_master2.coordinator.REFRESH_STEP", 0)
     monkeypatch.setattr("custom_components.innoxel_master2.config_flow.REFRESH_STEP", 0)
+    monkeypatch.setattr("custom_components.innoxel_master2.cover.REVERSE_PAUSE", 0)
 
 
 MEMORY_HOST = "device-server.invalid"
@@ -168,13 +173,17 @@ class MemoryClient(Master2Client):
     async def close(self) -> None:
         self.closed += 1
 
-    async def _request(self, command: str, *, data: bool, return_code: bool) -> str:
+    async def _request(
+        self, command: str, *, data: bool, return_code: bool, repeatable: bool = True
+    ) -> str:
         if self.paused:
             raise Master2ConnectionError("The connection is switched off")
         if self.master.down:
             raise Master2ConnectionError("Cannot connect: nothing answers")
         self.master.commands.append(command)
         answer = self.master._answer(command).decode("ascii")
+        if command[0] in self.master.mute:
+            raise Master2ConnectionError("No answer from the master")
         lines = [line[:-2] for line in answer.split(chr(13)) if line]
         result = lines.pop(0) if data else ""
         if data and result.startswith("F") and len(result) == 3:

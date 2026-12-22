@@ -78,7 +78,7 @@ class Master2DimmerLight(Master2ChannelEntity, LightEntity):
 
     async def _set(self, on: bool) -> None:
         async with self.coordinator.command_lock:
-            await self.coordinator.async_refresh()
+            await self._refresh_states()
             if self.is_on != on:
                 await self._send_key(self._key, done=lambda: self.is_on == on)
 

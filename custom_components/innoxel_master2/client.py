@@ -251,8 +251,14 @@ class Master2Client:
             raise Master2ProtocolError(f"Bad checksum in {line!r}")
         return line[:-2]
 
-    async def _request(self, command: str, *, data: bool, return_code: bool) -> str:
-        """Send a command and return its data line ("" when it has none)."""
+    async def _request(
+        self, command: str, *, data: bool, return_code: bool, repeatable: bool = True
+    ) -> str:
+        """Send a command and return its data line ("" when it has none).
+
+        A command that is not `repeatable` is never sent a second time once
+        it has left: without its answer nobody knows whether it was executed.
+        """
         async with self._lock:
             if self.paused:
                 raise Master2ConnectionError("The connection is switched off")
@@ -260,12 +266,17 @@ class Master2Client:
             # One retry on a fresh connection: a device server silently drops
             # idle connections, which only shows on the next request.
             for _ in range(2):
+                sent = False
                 try:
+                    if self._reader is not None and self._reader.at_eof():
+                        # Closed by the device server in the meantime.
+                        await self._close()
                     if self._writer is None:
                         await self._connect()
                     assert self._writer is not None
                     frame = f"{command}{checksum(command)}\r".encode("ascii")
                     try:
+                        sent = True
                         self._writer.write(frame)
                         await asyncio.wait_for(self._writer.drain(), self._timeout)
                     except (OSError, TimeoutError) as err:
@@ -279,11 +290,19 @@ class Master2Client:
                         if code != RC_OK:
                             raise Master2CommandError(code)
                     return result
-                except Master2CommandError:
-                    raise
-                except Master2Error as err:
-                    last_error = err
+                except BaseException as err:
+                    # Also when the caller was cancelled or the return code
+                    # is a different one: an answer that is still on its way
+                    # would be taken for the answer to the next command, and
+                    # every later one would be one answer behind.
                     await self._close()
+                    if (
+                        not isinstance(err, Master2Error)
+                        or isinstance(err, Master2CommandError)
+                        or (sent and not repeatable)
+                    ):
+                        raise
+                    last_error = err
             assert last_error is not None
             raise last_error
 
@@ -313,4 +332,9 @@ class Master2Client:
             raise ValueError(f"{address} is not an input address")
         can_address = 1024 + 2 * address.module
         command = f"{CMD_KEY}{can_address:04X}{action:02X}{address.channel:02X}"
-        await self._request(command, data=False, return_code=True)
+        # A second impulse would undo the first one: the keys toggle. Pressing
+        # or releasing a key twice does no harm, and a lost release would
+        # leave the key held.
+        await self._request(
+            command, data=False, return_code=True, repeatable=action != KEY_IMPULSE
+        )
