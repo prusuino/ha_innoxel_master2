@@ -57,7 +57,7 @@ class Master2ChannelEntity(CoordinatorEntity[Master2Coordinator]):
         if _links_by_device_id() and coordinator.master_device_id:
             info["via_device_id"] = coordinator.master_device_id
         else:
-            info["via_device"] = (DOMAIN, entry_id)
+            info["via_device"] = (DOMAIN, entry_id)  # type: ignore[typeddict-unknown-key]  # the key of older Home Assistant
         self._attr_device_info = info
 
     async def _refresh_states(self) -> None:

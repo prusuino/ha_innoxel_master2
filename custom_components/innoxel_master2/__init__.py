@@ -1,7 +1,11 @@
 """Innoxel Master 2 integration (serial protocol through a serial device server)."""
 from __future__ import annotations
 
-import voluptuous as vol
+try:  # Home Assistant 2026.10 and newer validate with probatio
+    import probatio as vol
+except ImportError:  # pragma: no cover - older Home Assistant
+    import voluptuous as vol  # type: ignore[no-redef]
+
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform

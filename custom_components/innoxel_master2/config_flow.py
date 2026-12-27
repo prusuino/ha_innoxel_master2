@@ -4,7 +4,11 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-import voluptuous as vol
+try:  # Home Assistant 2026.10 and newer validate with probatio
+    import probatio as vol
+except ImportError:  # pragma: no cover - older Home Assistant
+    import voluptuous as vol  # type: ignore[no-redef]
+
 
 from homeassistant.config_entries import (
     ConfigEntry,

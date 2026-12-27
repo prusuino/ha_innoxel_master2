@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Quality scale: Platinum.** The whole code is typed and checked by mypy in strict mode on every push (the last open rule, `strict-typing`). Nothing changes in what the integration does: control logic, entities, ids and settings are as before.
+
 ## 1.4.0 — 2026-12-22
 
 - **Fixed: a light went on and straight off again, and a blind started and stopped, when the master's answer to a key was lost.** The key is no longer sent twice.
