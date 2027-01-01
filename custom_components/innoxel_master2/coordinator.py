@@ -75,6 +75,8 @@ class Master2Coordinator(DataUpdateCoordinator[Master2Data]):
         self.master_device_id: str | None = None
         self._poll_count = 0
         self._weather: Weather | None = None
+        # Whether the last weather read failed, to log it once.
+        self._weather_failed = False
         # Polls that failed in a row, for the repair notice.
         self._failed_polls = 0
         self.device_info = DeviceInfo(
@@ -88,8 +90,6 @@ class Master2Coordinator(DataUpdateCoordinator[Master2Data]):
     async def _async_update_data(self) -> Master2Data:
         try:
             states = await self.client.get_states()
-            if self._poll_count % WEATHER_EVERY == 0:
-                self._weather = await self.client.get_weather()
         except Master2Error as err:
             # A read while the connection is switched off does not count.
             if not self.client.paused:
@@ -103,8 +103,29 @@ class Master2Coordinator(DataUpdateCoordinator[Master2Data]):
                 translation_placeholders={"error": str(err)},
             ) from err
         self.async_clear_unreachable()
+        if self._poll_count % WEATHER_EVERY == 0:
+            await self._async_read_weather()
         self._poll_count += 1
         return Master2Data(states, self._weather)
+
+    async def _async_read_weather(self) -> None:
+        """Read the weather station; a failure never takes the channels down.
+
+        The states were just read, so the master is there. When only the
+        weather command fails (a return code, a damaged answer, no answer) the
+        last value stays and the command is tried again when it is next due,
+        not on every poll.
+        """
+        try:
+            self._weather = await self.client.get_weather()
+        except Master2Error as err:
+            if not self._weather_failed and not self.client.paused:
+                _LOGGER.warning("The weather data cannot be read: %s", err)
+                self._weather_failed = True
+            return
+        if self._weather_failed:
+            _LOGGER.info("The weather data can be read again")
+            self._weather_failed = False
 
     @property
     def _unreachable_issue_id(self) -> str:
@@ -136,6 +157,26 @@ class Master2Coordinator(DataUpdateCoordinator[Master2Data]):
         """Return whether the integration uses the connection to the master."""
         return not self.client.paused
 
+    @callback
+    def async_start_released(self, data: Master2Data) -> None:
+        """Start with the connection switched off, as it was before a reload.
+
+        Nothing is read: the connection belongs to another program. The last
+        poll result only tells which entities exist; they are unavailable.
+        """
+        self._weather = data.weather
+        self.data = data
+        self.update_interval = None
+        self.async_set_update_error(self._connection_off())
+
+    @staticmethod
+    def _connection_off() -> UpdateFailed:
+        return UpdateFailed(
+            "The connection is switched off",
+            translation_domain=DOMAIN,
+            translation_key="connection_off",
+        )
+
     async def async_set_connected(self, connected: bool) -> None:
         """Release the connection (e.g. for INNOXEL Setup) or take it again."""
         if connected:
@@ -148,13 +189,7 @@ class Master2Coordinator(DataUpdateCoordinator[Master2Data]):
         # Switched off on purpose: that is not a master that does not answer.
         self.async_clear_unreachable()
         # Mark the data as stale so that all channels become unavailable.
-        self.async_set_update_error(
-            UpdateFailed(
-                "The connection is switched off",
-                translation_domain=DOMAIN,
-                translation_key="connection_off",
-            )
-        )
+        self.async_set_update_error(self._connection_off())
 
     async def async_send_key(
         self,

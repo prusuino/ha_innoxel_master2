@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2 — 2027-01-01
+
+- **Fixed: a weather station that does not answer took everything with it.** While the weather command failed, it was repeated every second and all channels were unavailable; at the start the entry did not load. The weather is now read on its own, its last values stay, and the channels go on working.
+- **Fixed: *Connection to the master* came back on by itself.** With the switch off, adding or changing a channel reloaded the entry and took the serial connection back. The switch now stays off until you turn it on or Home Assistant restarts.
+
 ## 1.4.1 — 2026-12-27
 
 - **Quality scale: Platinum.** The whole code is typed and checked by mypy in strict mode on every push (the last open rule, `strict-typing`). Nothing changes in what the integration does: control logic, entities, ids and settings are as before.

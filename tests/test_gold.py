@@ -24,9 +24,9 @@ from homeassistant.helpers import (
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.innoxel_master2 import async_remove_config_entry_device
-from custom_components.innoxel_master2.client import Master2ProtocolError
-from custom_components.innoxel_master2.const import DOMAIN, UNREACHABLE_ISSUE_AFTER
+from custom_components.innoxel_master2 import DATA_RELEASED, async_remove_config_entry_device
+from custom_components.innoxel_master2.client import Master2ProtocolError, decode_weather
+from custom_components.innoxel_master2.const import DOMAIN, UNREACHABLE_ISSUE_AFTER, WEATHER_EVERY
 
 from .conftest import MEMORY_HOST, MEMORY_PORT, WEATHER_EXAMPLE, FakeMaster, MemoryClient
 
@@ -66,6 +66,12 @@ def channel_entity(hass: HomeAssistant, entry: MockConfigEntry, title: str) -> s
         for item in er.async_entries_for_config_entry(registry, entry.entry_id)
         if item.unique_id == f"{entry.entry_id}_{subentry.subentry_id}"
     )
+
+
+def connection_switch(hass: HomeAssistant, entry: MockConfigEntry) -> str:
+    entity = er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_connection")
+    assert entity is not None
+    return entity
 
 
 # --- parallel updates, icons, texts ---------------------------------------
@@ -525,3 +531,115 @@ async def test_unload_without_a_weather_station_leaves_nothing_behind(
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.NOT_LOADED
     assert memory_master.clients[0].closed == 1
+
+
+# --- the weather command must not take the channels down ------------------
+
+
+@pytest.mark.parametrize(
+    "weather",
+    ["F05", "1234", "Z" * 24],
+    ids=["return code", "wrong length", "not hexadecimal"],
+)
+async def test_the_entry_loads_while_the_weather_command_fails(
+    hass: HomeAssistant, memory_master: FakeMaster, weather: str
+) -> None:
+    memory_master.weather = weather
+    entry = await setup(hass, channel("switch", "Test lamp", key="I10-1", output="O0-3"))
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(channel_entity(hass, entry, "Test lamp")).state == STATE_OFF
+
+
+async def test_the_entry_loads_when_the_weather_command_gets_no_answer(
+    hass: HomeAssistant, memory_master: FakeMaster
+) -> None:
+    memory_master.mute = {"s"}
+    entry = await setup(hass, channel("switch", "Test lamp", key="I10-1", output="O0-3"))
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(channel_entity(hass, entry, "Test lamp")).state == STATE_OFF
+
+
+async def test_a_failing_weather_read_keeps_the_last_value_and_is_not_repeated_every_poll(
+    hass: HomeAssistant, memory_master: FakeMaster
+) -> None:
+    memory_master.weather = WEATHER_EXAMPLE
+    entry = await setup(hass, channel("switch", "Test lamp", key="I10-1", output="O0-3"))
+    coordinator = entry.runtime_data
+    lamp = channel_entity(hass, entry, "Test lamp")
+    assert coordinator.data.weather.temperature == 21.1
+
+    memory_master.weather = "F05"
+    for _ in range(WEATHER_EVERY + 5):
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success
+    await hass.async_block_till_done()
+    # Read once at setup and once when it was due again - not on every poll.
+    assert memory_master.commands.count("s") == 2
+    assert coordinator.data.weather.temperature == 21.1
+    assert hass.states.get(lamp).state == STATE_OFF
+
+    memory_master.weather = WEATHER_EXAMPLE.replace("0B7E", "0B88")
+    for _ in range(WEATHER_EVERY):
+        await coordinator.async_refresh()
+    assert coordinator.data.weather.temperature == 22.1
+
+
+def test_a_weather_answer_that_is_not_hexadecimal_is_a_protocol_error() -> None:
+    with pytest.raises(Master2ProtocolError):
+        decode_weather("Z" * 24)
+    with pytest.raises(Master2ProtocolError):
+        decode_weather(WEATHER_EXAMPLE[:-1] + "G")
+
+
+# --- the connection switch survives a reload ------------------------------
+
+
+async def test_a_released_connection_stays_released_over_a_reload(
+    hass: HomeAssistant, memory_master: FakeMaster
+) -> None:
+    memory_master.weather = WEATHER_EXAMPLE
+    entry = await setup(hass, channel("switch", "Test lamp", key="I10-1", output="O0-3"))
+    connection = connection_switch(hass, entry)
+    lamp = channel_entity(hass, entry, "Test lamp")
+    await hass.services.async_call("switch", "turn_off", {"entity_id": connection}, blocking=True)
+    await hass.async_block_till_done()
+    sent = list(memory_master.commands)
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    client = entry.runtime_data.client
+    assert client is memory_master.clients[-1] and len(memory_master.clients) == 2
+    assert client.paused
+    # Nothing was sent: the connection still belongs to INNOXEL Setup.
+    assert memory_master.commands == sent
+    assert hass.states.get(connection).state == STATE_OFF
+    assert hass.states.get(lamp).state == STATE_UNAVAILABLE
+    assert entry.runtime_data.revision == "09.23"
+    assert entry.runtime_data.update_interval is None
+
+    await hass.services.async_call("switch", "turn_on", {"entity_id": connection}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(connection).state == STATE_ON
+    assert hass.states.get(lamp).state == STATE_OFF
+    assert entry.runtime_data.update_interval is not None
+
+    # Switched on again: the next reload takes the connection as usual.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not entry.runtime_data.client.paused
+    assert hass.states.get(connection).state == STATE_ON
+    assert hass.states.get(lamp).state == STATE_OFF
+
+
+async def test_a_released_connection_is_forgotten_when_the_entry_is_removed(
+    hass: HomeAssistant, memory_master: FakeMaster
+) -> None:
+    entry = await setup(hass)
+    connection = connection_switch(hass, entry)
+    await hass.services.async_call("switch", "turn_off", {"entity_id": connection}, blocking=True)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not hass.data.get(DATA_RELEASED)

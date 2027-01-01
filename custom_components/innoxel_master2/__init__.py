@@ -17,6 +17,7 @@ from homeassistant.exceptions import (
 )
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util.hass_dict import HassKey
 
 from .client import (
     KEY_IMPULSE,
@@ -33,7 +34,7 @@ from .const import (
     DOMAIN,
     SERVICE_SEND_KEY,
 )
-from .coordinator import Master2ConfigEntry, Master2Coordinator
+from .coordinator import Master2ConfigEntry, Master2Coordinator, Master2Data
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -45,6 +46,13 @@ PLATFORMS = [
 ]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+# Entries whose connection is switched off ("Connection to the master"), with
+# the firmware revision and the last poll result. Kept in memory only: a
+# reload (a channel was added or changed, Reconfigure) must not take the
+# connection back while INNOXEL Setup is using it, but after a restart of
+# Home Assistant the switch is on again.
+DATA_RELEASED: HassKey[dict[str, tuple[str, Master2Data]]] = HassKey(f"{DOMAIN}_released")
 
 KEY_ACTIONS = {"impulse": KEY_IMPULSE, "press": KEY_PRESS, "release": KEY_RELEASE}
 
@@ -99,23 +107,31 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: Master2ConfigEntry) -> bool:
     """Set up one Master 2."""
     client = Master2Client(entry.data[CONF_HOST], entry.data[CONF_PORT])
-    try:
-        revision = await client.get_revision()
-    except Master2Error as err:
-        await client.close()
-        raise ConfigEntryNotReady(
-            str(err),
-            translation_domain=DOMAIN,
-            translation_key="cannot_connect",
-            translation_placeholders={"error": str(err)},
-        ) from err
+    released = hass.data.get(DATA_RELEASED, {}).get(entry.entry_id)
+    if released is not None:
+        # The connection was switched off before this reload: stay off.
+        revision, data = released
+        client.paused = True
+        coordinator = Master2Coordinator(hass, entry, client, revision)
+        coordinator.async_start_released(data)
+    else:
+        try:
+            revision = await client.get_revision()
+        except Master2Error as err:
+            await client.close()
+            raise ConfigEntryNotReady(
+                str(err),
+                translation_domain=DOMAIN,
+                translation_key="cannot_connect",
+                translation_placeholders={"error": str(err)},
+            ) from err
 
-    coordinator = Master2Coordinator(hass, entry, client, revision)
-    try:
-        await coordinator.async_config_entry_first_refresh()
-    except ConfigEntryNotReady:
-        await client.close()
-        raise
+        coordinator = Master2Coordinator(hass, entry, client, revision)
+        try:
+            await coordinator.async_config_entry_first_refresh()
+        except ConfigEntryNotReady:
+            await client.close()
+            raise
     entry.runtime_data = coordinator
 
     # The master itself: parent of the channel devices, carries the weather.
@@ -138,9 +154,20 @@ async def async_unload_entry(hass: HomeAssistant, entry: Master2ConfigEntry) -> 
     """Unload a config entry and release the connection to the device server."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
-        entry.runtime_data.async_clear_unreachable()
-        await entry.runtime_data.client.close()
+        coordinator = entry.runtime_data
+        coordinator.async_clear_unreachable()
+        released = hass.data.setdefault(DATA_RELEASED, {})
+        if coordinator.client.paused and coordinator.data is not None:
+            released[entry.entry_id] = (coordinator.revision, coordinator.data)
+        else:
+            released.pop(entry.entry_id, None)
+        await coordinator.client.close()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: Master2ConfigEntry) -> None:
+    """Forget a switched-off connection together with the entry."""
+    hass.data.get(DATA_RELEASED, {}).pop(entry.entry_id, None)
 
 
 async def async_remove_config_entry_device(

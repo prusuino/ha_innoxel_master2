@@ -160,6 +160,14 @@ def decode_weather(raw: str) -> Weather:
     """Decode the 24 character weather string of the master."""
     if len(raw) != WEATHER_LENGTH:
         raise Master2ProtocolError(f"Weather string has length {len(raw)}")
+    try:
+        return _decode_weather(raw)
+    except ValueError as err:
+        # Not hexadecimal: a disturbed line or an answer of another kind.
+        raise Master2ProtocolError(f"Weather string {raw!r} is not hexadecimal") from err
+
+
+def _decode_weather(raw: str) -> Weather:
     flags = int(raw[0:4], 16)
     valid = bool(flags & WEATHER_FLAG_VALID)
     defect = bool(flags & WEATHER_FLAG_SENSOR_DEFECT)
